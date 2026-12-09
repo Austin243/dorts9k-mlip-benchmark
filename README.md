@@ -35,8 +35,9 @@ python paper/figure1.py
 | --- | --- |
 | `paper/figure1.py` | Figure 1, global error distributions |
 | `paper/figure2.py` | Figure 2, accuracy against evaluation time |
-| `paper/figure3.py` | Figures 3 and S1, errors at the five direct anchors |
+| `paper/figure3.py` | Figure 3, median errors across the reaction profile |
 | `paper/figure4.py` | Figure 4, transition-state errors by reaction class, and an additional CHNO version (`extra_chno_ecdf`) |
+| `paper/figureS1.py` | Figures S1 and S3, the median errors at the five direct anchors as tables |
 | `paper/extra_chno_tails.py` | Additional CHNO error tails (`extra_chno_tails`) |
 | `paper/tables.py` | Table 2 and Tables S1 to S3, and additional tables with the prefix `extra_` |
 | `paper/interactive.py` | The interactive site in `results/site`, which GitHub Pages publishes |

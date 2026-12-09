@@ -14,7 +14,7 @@ import numpy as np
 
 from common import CLASSES, COHORT_MODELS, COLORS, LABELS, check_text_inside, save, ts_errors
 from figure2 import LEGEND_ORDER
-from figure3 import STYLE
+from figureS1 import STYLE
 
 LIMITS = {'barrier': (1e-3, 100.), 'force': (5e-3, 3.)}
 FIELDS = {'barrier': 'barrier_error_kcal_mol', 'force': 'ts_force_rmse_ev_per_a'}
@@ -75,6 +75,9 @@ def style_axis(ax, metric, show_xticklabels, show_yticklabels):
 
 def draw(ax, table, models, metric, reaction_class):
     lower, upper = LIMITS[metric]
+    if metric == 'barrier':
+        # The 1 kcal/mol threshold quoted in the text, drawn under the curves.
+        ax.axvline(1., color='black', linestyle=(0, (3, 2.5)), linewidth=.8, zorder=1)
     counts = set()
     for model in models:
         values = table.loc[table.model.eq(model) & table.reaction_class.eq(reaction_class), FIELDS[metric]]
