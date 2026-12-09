@@ -51,14 +51,15 @@ PAGES = [
      'evaluation time per configuration on one A100 GPU. The solid line is the Pareto frontier, and dotted lines join '
      'model sizes within a family.', True),
     ('figure3', 'Figure 3', 'Errors across the reaction profile',
-     'Median errors at the five direct anchors of each reaction',
-     'Median force RMSE and median absolute total energy error at the five direct anchors of the 8,474 reactions that '
-     'have all five. Energies are measured from the reference endpoint, and the last column is the error in the '
-     'reaction energy. Outlined cells mark the smallest value in each column.', False),
+     'Median errors at the direct anchors of each reaction',
+     'Median force RMSE (a) and median absolute total energy error (b) at the direct anchors of the 8,474 reactions '
+     'that have all five. Energies are measured from the reference endpoint. Lines connect the medians of each '
+     'checkpoint, and Figure S3 lists the values with the median reaction-energy errors.', True),
     ('figure4', 'Figure 4', 'Transition-state errors by reaction class',
      'Cumulative distributions of barrier and transition-state force errors',
      'Cumulative distributions of the absolute total barrier error (a to d) and the transition-state force RMSE '
-     '(e to h) of fifteen checkpoints on the full dataset. Hovering over a curve names the reaction at each step.', True),
+     '(e to h) of fifteen checkpoints on the full dataset. Dashed vertical lines in a to d mark the chemical accuracy '
+     'threshold of 1 kcal/mol. Hovering over a curve names the reaction at each step.', True),
     ('table2', 'Table 2', 'Mean transition-state errors on the CHNO subset',
      'Barrier MAE and TS force RMSE of all seventeen checkpoints with 95% intervals',
      'Total barrier MAE (a) and mean transition-state force RMSE (b) of seventeen checkpoints on the 3,713 and 3,871 '
@@ -72,11 +73,18 @@ PAGES = [
      'lengths are listed under each view for the reactant, transition state, and product. Atoms are numbered within '
      'each element.', '3d'),
     ('figureS1', 'Figure S1', 'Reaction-profile errors on the CHNO subset',
-     'Figure 3 for seventeen checkpoints on the CHNO reactions',
-     'The same comparison as Figure 3 for seventeen checkpoints on the 3,706 CHNO reactions with all five anchors.', False),
+     'Figure S3 for seventeen checkpoints on the CHNO reactions',
+     'The same comparison as Figure S3 for seventeen checkpoints on the 3,706 CHNO reactions with all five anchors.',
+     False),
     ('figureS2', 'Figure S2', 'DORTS-9K coverage relative to OMol25',
      'Nearest-neighbor distances to the OMol25 training subset in UMA-S embeddings',
      'DORTS-9K coverage relative to the OMol25 4M training subset in UMA-S-1.2.1 embeddings. (a) Joint t-SNE map of all 909,077 DORTS configurations and 50,000 sampled OMol structures. (b) Cumulative distributions of the distance to the nearest of 3,986,754 OMol structures, calculated in the original embedding space. Each DORTS group contains the direct anchors of the indicated type and their normal-mode samples. The comparison includes 43,767 direct anchors and 865,310 normal-mode samples. Each configuration was represented by the mean over atoms of the final 128 scalar (l = 0) backbone features with OMol conditioning. Nearest neighbors were found by exhaustive Euclidean search without feature normalization. The t-SNE map uses a joint principal-component reduction to 50 dimensions and serves only as a visualization of these embeddings. Median distances are 0.1108 for the reactant group, 0.1594 for the transition-state group, 0.1107 for the product group, and 0.1353 and 0.1339 for the reverse and forward maximum-slope groups. Normal-mode samples have larger median distances than direct anchors for each of the five types. These representation-dependent distances do not establish an absolute out-of-distribution threshold or exclude close training configurations.', 'static'),
+    ('figureS3', 'Figure S3', 'Reaction-profile errors on the full dataset',
+     'The medians of Figure 3 as a table, with the reaction-energy errors',
+     'Median force RMSE and median absolute total energy error at the five direct anchors of the 8,474 reactions that '
+     'have all five. These are the values plotted in Figure 3. Energies are measured from the reference endpoint, and '
+     'the last column is the error in the reaction energy. Outlined cells mark the smallest value in each column.',
+     False),
     ('extra_chno_ecdf', 'Additional: CHNO CDFs', 'Transition-state errors on the CHNO subset',
      'Figure 4 for seventeen checkpoints on the CHNO reactions',
      'Additional material, not in the preprint. The same comparison as Figure 4 for seventeen checkpoints on the CHNO '
@@ -161,7 +169,38 @@ def figure2():
     return fig
 
 
-def profile(cohort):
+def profile():
+    """Figure 3: the anchor medians of the full dataset, one line per checkpoint."""
+    stats = read('profile_statistics.csv')
+    stats = stats[stats.cohort.eq('full')]
+    roles = ['reactant', 'F_rev', 'ts', 'F_forw', 'product']
+    names = ['Reactant', 'Reverse<br>max-slope', 'Transition<br>state', 'Forward<br>max-slope', 'Product']
+    # The energy error is zero at the reference endpoint, so (b) has the three interior anchors.
+    panels = [('force', slice(0, 5), FORCE_UNIT, f'Median force RMSE ({FORCE_UNIT})'),
+              ('energy', slice(1, 4), ENERGY_UNIT, f'Median energy error ({ENERGY_UNIT})')]
+    fig = make_subplots(rows=1, cols=2, horizontal_spacing=.1, column_widths=[5, 3],
+                        subplot_titles=['(a) Force', '(b) Energy'])
+    for col, (metric, shown, unit, ylabel) in enumerate(panels, 1):
+        part = stats[stats.metric.eq(metric)]
+        wide = {k: part.pivot(index='model', columns='location', values=k)[roles[shown]]
+                for k in ['median', 'mean', 'q25', 'q75']}
+        for model in LEGEND_ORDER:
+            fig.add_trace(go.Scatter(
+                x=names[shown], y=wide['median'].loc[model], mode='lines+markers', name=LABELS[model],
+                legendgroup=model, showlegend=col == 1, hoverlabel=dict(bordercolor=COLORS[model]),
+                line=dict(color=COLORS[model], width=1.8, dash=LINE_DASH[model]),
+                marker=dict(symbol=SYMBOLS[MARKERS[model]], size=9, color=COLORS[model]),
+                text=[name.replace('<br>', ' ') for name in names[shown]],
+                customdata=np.column_stack([wide[k].loc[model] for k in ['mean', 'q25', 'q75']]),
+                hovertemplate=f'<b>{LABELS[model]}</b><br>%{{text}}<br>median %{{y:.3g}} {unit}<br>mean '
+                              '%{customdata[0]:.3g}<br>P25 to P75 %{customdata[1]:.3g} to %{customdata[2]:.3g}'
+                              '<extra></extra>'), row=1, col=col)
+        fig.update_yaxes(type='log', title_text=ylabel, row=1, col=col)
+    return style(fig, 620)
+
+
+def anchor_table(cohort):
+    """Figures S1 and S3: the anchor medians and the reaction-energy errors as a table."""
     stats = read('profile_statistics.csv')
     stats = stats[stats.cohort.eq(cohort)]
     models = COHORT_MODELS[cohort]
@@ -225,6 +264,8 @@ def ecdf(cohort):
             fig.update_xaxes(type='log', row=row, col=col,
                              range=[-4, 2] if col == 1 else [np.log10(.003), np.log10(3)])
             fig.update_yaxes(range=[-.02, 1.02], row=row, col=col)
+            if col == 1:
+                fig.add_vline(x=1, line=dict(color=INK, width=1, dash='dash'), layer='below', row=row, col=col)
         fig.update_xaxes(title_text='Absolute barrier error (kcal/mol)' if col == 1 else f'TS force RMSE ({FORCE_UNIT})',
                          row=4, col=col)
     for row in range(1, 5):
@@ -632,8 +673,8 @@ def main():
     (SITE / 'style.css').write_text(CSS.lstrip(), encoding='utf-8')
     config = {'responsive': True, 'displaylogo': False, 'toImageButtonOptions': {'format': 'svg'},
               'modeBarButtonsToRemove': ['select2d', 'lasso2d']}
-    builders = {'figure1': figure1, 'figure2': figure2, 'figure3': lambda: profile('full'),
-                'figure4': lambda: ecdf('full'), 'table2': table2, 'figureS1': lambda: profile('chno'),
+    builders = {'figure1': figure1, 'figure2': figure2, 'figure3': profile, 'figure4': lambda: ecdf('full'),
+                'table2': table2, 'figureS1': lambda: anchor_table('chno'), 'figureS3': lambda: anchor_table('full'),
                 'extra_chno_ecdf': lambda: ecdf('chno'), 'extra_chno_tails': tails}
     reactions = json.loads((DATA / 'figure5_reactions.json').read_text())
     examples = json.loads((DATA / 'class_examples.json').read_text())
